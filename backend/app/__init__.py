@@ -1,0 +1,1 @@
+"""Betterrun backend application package."""

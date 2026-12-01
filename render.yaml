@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: betterrun-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: GARMIN_PERSONAL_API_KEY
+        sync: false
+      - key: GARMIN_API_BASE_URL
+        value: https://personal.connectapi.garmin.com
+      - key: STRAVA_CLIENT_ID
+        sync: false
+      - key: STRAVA_CLIENT_SECRET
+        sync: false
+      - key: STRAVA_REDIRECT_URI
+        sync: false
+      - key: STRAVA_WEBHOOK_VERIFY_TOKEN
+        value: betterrun-strava-verify
+      - key: ATHLETE_MAX_HR
+        value: "190"
+      - key: ATHLETE_RESTING_HR
+        value: "52"
+      - key: ENABLE_SCHEDULER
+        value: "true"

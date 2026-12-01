@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Betterrun",
+    "slug": "betterrun",
+    "scheme": "betterrun",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.personal.betterrun"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-asset",
+      "expo-font"
+    ]
+  }
+}
