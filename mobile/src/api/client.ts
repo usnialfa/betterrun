@@ -4,6 +4,8 @@ export const API_BASE = (
   .trim()
   .replace(/\/+$/, "");
 
+const API_KEY = (process.env.EXPO_PUBLIC_API_KEY || "").trim();
+
 export interface DailyHealth {
   metric_date: string;
   sleep_duration_sec?: number | null;
@@ -130,11 +132,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      "ngrok-skip-browser-warning": "true",
+    };
+    if (API_KEY) {
+      headers["X-API-Key"] = API_KEY;
+    }
     const res = await fetch(`${API_BASE}${path}`, {
-      headers: {
-        "Content-Type": "application/json",
-        "ngrok-skip-browser-warning": "true",
-      },
+      headers,
       signal: controller.signal,
       ...init,
     });

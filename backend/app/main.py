@@ -2,8 +2,9 @@ from contextlib import asynccontextmanager
 from datetime import date, timedelta
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 from app.database import SessionLocal, init_db
@@ -68,6 +69,22 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+PUBLIC_PATHS = {
+    "/health",
+    "/api/v1/auth/strava/callback",
+    "/api/v1/webhooks/strava",
+}
+
+
+@app.middleware("http")
+async def api_key_guard(request: Request, call_next):
+    api_key = get_settings().app_api_key.strip()
+    if api_key and request.method != "OPTIONS" and request.url.path not in PUBLIC_PATHS:
+        provided = request.headers.get("X-API-Key", "").strip()
+        if provided != api_key:
+            return JSONResponse(status_code=401, content={"detail": "Invalid or missing X-API-Key"})
+    return await call_next(request)
 
 app.include_router(dashboard.router, prefix="/api/v1")
 app.include_router(sync.router, prefix="/api/v1")

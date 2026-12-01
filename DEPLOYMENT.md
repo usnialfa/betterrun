@@ -1,78 +1,90 @@
-# Panduan Deploy Permanen Betterrun (Supabase + Render + Standalone iOS EAS Build)
+# Panduan Deploy Permanen Betterrun (Supabase + Hugging Face Spaces + Standalone iOS)
 
-Panduan ini mengubah **Betterrun** dari mode development lokal menjadi aplikasi iOS mandiri yang bisa dibuka kapan saja tanpa menyalakan laptop Windows maupun Expo Go.
+Panduan ini mengubah **Betterrun** menjadi aplikasi iOS mandiri yang terhubung ke backend permanen **100% gratis tanpa kartu kredit**.
 
 ---
 
-## Bagian 1 — Setup Database PostgreSQL di Supabase (Gratis)
+## Bagian 1 — Database PostgreSQL di Supabase (Gratis)
 
-1. Buka [supabase.com](https://supabase.com), login, lalu klik **New Project**.
-   - **Name**: `betterrun`
-   - **Database Password**: buat password kuat dan simpan baik-baik.
-   - **Region**: pilih yang terdekat (misal `Southeast Asia (Singapore)`).
-2. Setelah project siap (~1 menit), klik tombol **Connect** di bagian atas dashboard Supabase.
-3. Pilih tab **ORMs / Connection String** → pilih mode **Session Pooler** *(penting: pakai **Session Pooler** agar kompatibel dengan IPv4 di Render/Railway)*.
-4. Salin connection string-nya, formatnya seperti:
+1. Buka [supabase.com](https://supabase.com) → buat project `betterrun` (region terdekat, misal `Singapore`).
+2. Klik **Connect** → pilih tab **Direct (Connection string)** → format **URI** → pilih mode **Session Pooler** (port `5432`, host mengandung `pooler.supabase.com`).
+3. Salin URL-nya dan ganti `[YOUR-PASSWORD]` dengan password database kamu:
    ```text
    postgresql://postgres.<project-ref>:<PASSWORD>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres
    ```
-   *(Backend Betterrun sudah otomatis mengubah `postgresql://` menjadi `postgresql+psycopg://`, jadi tidak perlu diubah manual.)*
 
 ---
 
-## Bagian 2 — Deploy Backend Permanen ke Render (Gratis)
+## Bagian 2 — Deploy Backend Permanen ke Hugging Face Spaces (Gratis, Tanpa Kartu)
 
-1. Push folder `d:\Antigravity\betterrun` ke **GitHub repository** (boleh **Private**):
-   ```powershell
-   cd d:\Antigravity\betterrun
-   git init
-   git add .
-   git commit -m "Initial Betterrun app"
-   ```
-   Lalu buat repo private baru di [github.com/new](https://github.com/new) dan push sesuai instruksi GitHub.
-   *(File `.env` dan `betterrun.db` otomatis tidak ikut ter-push karena sudah ada di `.gitignore`.)*
+### 1. Buat Space Baru
+1. Daftar/login gratis di [huggingface.co](https://huggingface.co).
+2. Buka [huggingface.co/new-space](https://huggingface.co/new-space):
+   - **Space name**: `betterrun`
+   - **SDK**: pilih **Docker** → template **Blank**
+   - **Hardware**: **CPU basic (2 vCPU · 16 GB RAM) — Free**
+   - **Visibility**: **Public** *(agar iPhone & Strava OAuth bisa mengakses API — data pribadimu tetap aman karena dilindungi `APP_API_KEY` dan semua kredensial disimpan di **Secrets**)*
+3. Klik **Create Space**.
+   URL permanen backend kamu otomatis menjadi:
+   `https://<USERNAME_HF_KAMU>-betterrun.hf.space`
 
-2. Buka [render.com](https://render.com) → login dengan GitHub → klik **New +** → **Blueprint** → pilih repo `betterrun` kamu.
-   - Render akan otomatis membaca file `render.yaml` dan `backend/Dockerfile`.
-3. Isi Environment Variables yang diminta Render:
-   - `DATABASE_URL` → paste Connection String **Session Pooler** dari Supabase.
-   - `GARMIN_PERSONAL_API_KEY` → Garmin Personal API Key kamu.
-   - `STRAVA_CLIENT_ID` → Client ID Strava kamu.
-   - `STRAVA_CLIENT_SECRET` → Client Secret Strava kamu.
-   - `STRAVA_REDIRECT_URI` → setelah Render selesai deploy dan memberi URL (misal `https://betterrun-api.onrender.com`), isi dengan:
-     ```text
-     https://betterrun-api.onrender.com/api/v1/auth/strava/callback
-     ```
-4. Klik **Deploy**. Setelah live, tes di browser:
-   `https://betterrun-api.onrender.com/health` → harus tampil `{"status":"ok","app":"Betterrun"}`.
-5. **Update Strava Callback Domain (Sekali untuk Selamanya)**:
-   - Buka [strava.com/settings/api](https://www.strava.com/settings/api) → klik **Edit**.
-   - Isi **Authorization Callback Domain** dengan domain Render kamu (tanpa `https://`):
-     `betterrun-api.onrender.com`
+### 2. Masukkan Secrets (Kredensial Terenkripsi)
+Di halaman Space kamu, klik tab **Settings** → bagian **Variables and secrets** → klik **New secret** untuk masing-masing:
 
-> **Catatan Free Tier Render:** Instance gratis Render akan *sleep* setelah 15 menit tidak ada request (wake up ~30 detik saat pertama dibuka). Jika ingin 100% selalu instan + scheduler background aktif 24/7, gunakan Render Starter (\$7/bulan) atau Railway (\$5/bulan).
+| Nama Secret | Nilai |
+| :--- | :--- |
+| `DATABASE_URL` | Connection String **Session Pooler** dari Supabase |
+| `APP_API_KEY` | Buat password acak milikmu sendiri (misal `betterrun-secret-2026-xyz`) |
+| `GARMIN_PERSONAL_API_KEY` | Garmin Personal API Key kamu |
+| `GARMIN_API_BASE_URL` | `https://personal.connectapi.garmin.com` |
+| `STRAVA_CLIENT_ID` | Client ID Strava kamu |
+| `STRAVA_CLIENT_SECRET` | Client Secret Strava kamu |
+| `STRAVA_REDIRECT_URI` | `https://<USERNAME_HF_KAMU>-betterrun.hf.space/api/v1/auth/strava/callback` |
+| `STRAVA_WEBHOOK_VERIFY_TOKEN` | `betterrun-strava-verify` |
+
+### 3. Upload / Push Folder `backend/` ke Space
+Cara termudah — upload langsung lewat web Hugging Face:
+1. Di halaman Space kamu, klik tab **Files** → **+ Contribute** → **Upload files**.
+2. Drag & drop isi folder `d:\Antigravity\betterrun\backend\` berikut:
+   - `README.md`
+   - `Dockerfile`
+   - `pyproject.toml`
+   - `uv.lock`
+   - folder `app/`
+   *(Jangan upload `.env`, `.venv`, atau `betterrun.db`!)*
+3. Klik **Commit changes to main**.
+4. Tunggu ~2–3 menit sampai status di atas berubah menjadi **Running** (hijau).
+5. Tes di browser:
+   `https://<USERNAME_HF_KAMU>-betterrun.hf.space/health`
+   → harus tampil `{"status":"ok","app":"Betterrun"}`.
+
+### 4. Update Strava Callback Domain (Sekali untuk Selamanya)
+1. Buka [strava.com/settings/api](https://www.strava.com/settings/api) → klik **Edit**.
+2. Isi **Authorization Callback Domain** dengan:
+   `<USERNAME_HF_KAMU>-betterrun.hf.space` *(tanpa `https://`)*
+3. Klik **Update**.
 
 ---
 
-## Bagian 3 — Build Aplikasi Standalone iOS dengan EAS Build (Dari Windows)
+## Bagian 3 — Hubungkan Aplikasi iPhone & Build Standalone (EAS Build)
 
-> **Syarat Apple:** Untuk install `.ipa` langsung ke iPhone tanpa Expo Go, diperlukan akun **Apple Developer Program** (\$99/tahun).
+### Tes Cepat Dulu di Expo Go
+Edit `mobile/.env`:
+```env
+EXPO_PUBLIC_API_URL=https://<USERNAME_HF_KAMU>-betterrun.hf.space/api/v1
+EXPO_PUBLIC_API_KEY=isi-APP_API_KEY-yang-kamu-buat-tadi
+```
+Restart Expo (`npx expo start --tunnel -c`) — sekarang aplikasi iPhone kamu sudah tersambung ke backend permanen + Supabase (tidak butuh `uvicorn` maupun `cloudflared` lagi!).
 
-1. Buka `mobile/eas.json` dan ganti `GANTI-DENGAN-URL-RENDER-KAMU.onrender.com` dengan URL Render permanen kamu.
-2. Di PowerShell (`d:\Antigravity\betterrun\mobile`), login ke EAS dan inisialisasi project:
+### Build Aplikasi Standalone iOS (Tanpa Expo Go)
+> Membutuhkan akun **Apple Developer Program** (\$99/tahun) untuk install `.ipa` langsung ke iPhone.
+
+1. Update `EXPO_PUBLIC_API_URL` & `EXPO_PUBLIC_API_KEY` di `mobile/eas.json`.
+2. Jalankan di PowerShell (`d:\Antigravity\betterrun\mobile`):
    ```powershell
-   cd d:\Antigravity\betterrun\mobile
    eas login
    eas build:configure
-   ```
-3. Daftarkan iPhone kamu untuk instalasi internal (*Ad Hoc*) agar tidak perlu review App Store:
-   ```powershell
    eas device:create
-   ```
-   Scan QR code yang muncul di iPhone untuk mendaftarkan UDID iPhone kamu ke akun Apple Developer.
-4. Jalankan build iOS di cloud macOS milik Expo:
-   ```powershell
    eas build --platform ios --profile preview
    ```
-5. Tunggu build selesai (~10–15 menit), lalu buka link/QR code hasil build di Safari iPhone → ketuk **Install**.
-   Ikon **Betterrun** akan langsung terpasang di Home Screen iPhone kamu sebagai aplikasi standalone!
+3. Setelah build selesai (~10–15 menit), scan QR code hasil build di iPhone → **Install** → ikon **Betterrun** langsung terpasang di Home Screen iPhone kamu!

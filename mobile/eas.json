@@ -14,13 +14,15 @@
     "preview": {
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://GANTI-DENGAN-URL-RENDER-KAMU.onrender.com/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://GANTI-USERNAME-betterrun.hf.space/api/v1",
+        "EXPO_PUBLIC_API_KEY": "GANTI-DENGAN-APP-API-KEY-KAMU"
       }
     },
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://GANTI-DENGAN-URL-RENDER-KAMU.onrender.com/api/v1"
+        "EXPO_PUBLIC_API_URL": "https://GANTI-USERNAME-betterrun.hf.space/api/v1",
+        "EXPO_PUBLIC_API_KEY": "GANTI-DENGAN-APP-API-KEY-KAMU"
       }
     }
   },
