@@ -156,20 +156,42 @@ export function CoachStudioPage() {
     return Object.entries(zones).map(([key, info]) => ({ key, ...info }))
   }, [activePlan?.pace_zones, profile?.pace_zones])
 
-  const weekNumbers = useMemo(() => {
-    if (!activePlan) return []
-    const set = new Set(activePlan.workouts.map((w) => w.week_number))
-    const list = Array.from(set).sort((a, b) => a - b)
-    if (list.length === 0) {
-      return Array.from({ length: activePlan.weeks }, (_, i) => i + 1)
-    }
-    return list
+  const week1Monday = useMemo(() => {
+    if (!activePlan) return null
+    const start = new Date(`${activePlan.start_date}T00:00:00`)
+    const daysSinceMonday = (start.getDay() + 6) % 7
+    start.setDate(start.getDate() - daysSinceMonday)
+    return start
   }, [activePlan])
+
+  const getCalendarWeekForDate = useCallback(
+    (dateStr: string): number => {
+      if (!week1Monday) return 1
+      const target = new Date(`${dateStr}T00:00:00`)
+      const diffDays = Math.floor((target.getTime() - week1Monday.getTime()) / 86400000)
+      return Math.max(1, Math.floor(diffDays / 7) + 1)
+    },
+    [week1Monday],
+  )
+
+  const totalCalendarWeeks = useMemo(() => {
+    if (!activePlan) return 1
+    let maxWk = activePlan.weeks
+    for (const w of activePlan.workouts) {
+      const wk = getCalendarWeekForDate(w.workout_date)
+      if (wk > maxWk) maxWk = wk
+    }
+    return maxWk
+  }, [activePlan, getCalendarWeekForDate])
+
+  const weekNumbers = useMemo(() => {
+    return Array.from({ length: totalCalendarWeeks }, (_, i) => i + 1)
+  }, [totalCalendarWeeks])
 
   const currentWeekWorkouts = useMemo(() => {
     if (!activePlan) return []
-    return activePlan.workouts.filter((w) => w.week_number === selectedWeek)
-  }, [activePlan, selectedWeek])
+    return activePlan.workouts.filter((w) => getCalendarWeekForDate(w.workout_date) === selectedWeek)
+  }, [activePlan, selectedWeek, getCalendarWeekForDate])
 
   const currentWeekPhase = useMemo(() => {
     return currentWeekWorkouts[0]?.phase ?? 'Base'
@@ -193,6 +215,18 @@ export function CoachStudioPage() {
     return map
   }, [currentWeekWorkouts])
 
+  const selectedWeekDates = useMemo(() => {
+    if (!week1Monday) return [] as string[]
+    return [0, 1, 2, 3, 4, 5, 6].map((dow) => {
+      const d = new Date(week1Monday)
+      d.setDate(week1Monday.getDate() + (selectedWeek - 1) * 7 + dow)
+      const yyyy = d.getFullYear()
+      const mm = String(d.getMonth() + 1).padStart(2, '0')
+      const dd = String(d.getDate()).padStart(2, '0')
+      return `${yyyy}-${mm}-${dd}`
+    })
+  }, [week1Monday, selectedWeek])
+
   const estimatedWeeksFromDate = useMemo(() => {
     if (!targetDateInput) return null
     const target = new Date(`${targetDateInput}T00:00:00`)
@@ -205,33 +239,37 @@ export function CoachStudioPage() {
 
   const weekMetaMap = useMemo(() => {
     const map: Record<number, { phase: string; startDate?: string }> = {}
-    if (!activePlan) return map
+    if (!activePlan || !week1Monday) return map
+    for (let wk = 1; wk <= totalCalendarWeeks; wk++) {
+      const d = new Date(week1Monday)
+      d.setDate(week1Monday.getDate() + (wk - 1) * 7)
+      const yyyy = d.getFullYear()
+      const mm = String(d.getMonth() + 1).padStart(2, '0')
+      const dd = String(d.getDate()).padStart(2, '0')
+      map[wk] = { phase: 'Base', startDate: `${yyyy}-${mm}-${dd}` }
+    }
     for (const w of activePlan.workouts) {
-      if (!map[w.week_number]) {
-        map[w.week_number] = { phase: w.phase, startDate: w.workout_date }
+      const wk = getCalendarWeekForDate(w.workout_date)
+      if (map[wk]) {
+        map[wk].phase = w.phase
       }
     }
     return map
-  }, [activePlan])
+  }, [activePlan, week1Monday, totalCalendarWeeks, getCalendarWeekForDate])
 
   const currentCalendarWeek = useMemo(() => {
-    if (!activePlan) return 1
-    const start = new Date(`${activePlan.start_date}T00:00:00`)
+    if (!week1Monday) return 1
     const today = new Date()
     today.setHours(0, 0, 0, 0)
-    const diffDays = Math.floor((today.getTime() - start.getTime()) / 86400000)
-    return Math.max(1, Math.min(activePlan.weeks, Math.floor(diffDays / 7) + 1))
-  }, [activePlan])
+    const diffDays = Math.floor((today.getTime() - week1Monday.getTime()) / 86400000)
+    return Math.max(1, Math.min(totalCalendarWeeks, Math.floor(diffDays / 7) + 1))
+  }, [week1Monday, totalCalendarWeeks])
 
   const weekForDate = useCallback(
     (dateStr: string): number => {
-      if (!activePlan) return 1
-      const start = new Date(`${activePlan.start_date}T00:00:00`)
-      const target = new Date(`${dateStr}T00:00:00`)
-      const diffDays = Math.floor((target.getTime() - start.getTime()) / 86400000)
-      return Math.max(1, Math.min(activePlan.weeks, Math.floor(diffDays / 7) + 1))
+      return Math.max(1, Math.min(totalCalendarWeeks, getCalendarWeekForDate(dateStr)))
     },
-    [activePlan],
+    [totalCalendarWeeks, getCalendarWeekForDate],
   )
 
   const handleGeneratePlan = async (e: React.FormEvent) => {
@@ -972,7 +1010,7 @@ export function CoachStudioPage() {
                   const meta = weekMetaMap[wk]
                   return (
                     <option key={wk} value={wk}>
-                      Minggu {wk} / {activePlan.weeks} · {meta?.phase ?? 'Base'}
+                      Minggu {wk} / {totalCalendarWeeks} · {meta?.phase ?? 'Base'}
                       {meta?.startDate ? ` (${formatDateId(meta.startDate)})` : ''}
                     </option>
                   )
@@ -981,8 +1019,8 @@ export function CoachStudioPage() {
 
               <button
                 type="button"
-                disabled={selectedWeek >= activePlan.weeks}
-                onClick={() => setSelectedWeek((w) => Math.min(activePlan.weeks, w + 1))}
+                disabled={selectedWeek >= totalCalendarWeeks}
+                onClick={() => setSelectedWeek((w) => Math.min(totalCalendarWeeks, w + 1))}
                 className="rounded-xl border border-slate-800 bg-slate-950 p-2 text-slate-300 hover:border-slate-700 disabled:opacity-40"
                 aria-label="Minggu berikutnya"
               >
@@ -1012,10 +1050,11 @@ export function CoachStudioPage() {
             </div>
           </div>
 
-          {/* 7-Day Calendar Grid */}
+          {/* 7-Day Calendar Grid (Strictly Senin -> Minggu, chronological dates) */}
           <div className="grid gap-3 md:grid-cols-7">
             {[0, 1, 2, 3, 4, 5, 6].map((dow) => {
               const items = workoutsByDow[dow] ?? []
+              const colDate = items[0]?.workout_date || selectedWeekDates[dow]
               return (
                 <div
                   key={dow}
@@ -1023,9 +1062,9 @@ export function CoachStudioPage() {
                 >
                   <div className="mb-2 flex items-center justify-between border-b border-slate-800/80 pb-1.5">
                     <span className="text-xs font-bold text-slate-200">{dayNameId(dow)}</span>
-                    {items[0] && (
+                    {colDate && (
                       <span className="text-[10px] text-slate-500">
-                        {formatDateId(items[0].workout_date).split(' ').slice(0, 2).join(' ')}
+                        {formatDateId(colDate).split(' ').slice(0, 2).join(' ')}
                       </span>
                     )}
                   </div>
