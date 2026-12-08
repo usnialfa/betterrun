@@ -276,6 +276,7 @@ class TrainingPlanCreateRequest(BaseModel):
     run_days_per_week: int = Field(default=4, ge=2, le=6)
     strength_days_per_week: int = Field(default=2, ge=1, le=4)
     long_run_day: int = Field(default=6, ge=0, le=6)
+    rest_days: list[int] = Field(default_factory=list)
     equipment_access: Literal["full_gym", "dumbbell_home", "bodyweight"] = "full_gym"
     experience_level: Literal["beginner", "intermediate", "advanced"] = "intermediate"
     notes: str | None = None

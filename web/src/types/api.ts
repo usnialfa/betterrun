@@ -266,6 +266,7 @@ export interface TrainingPlanCreateRequest {
   run_days_per_week: number
   strength_days_per_week: number
   long_run_day: number
+  rest_days?: number[]
   equipment_access: 'full_gym' | 'dumbbell_home' | 'bodyweight'
   experience_level: 'beginner' | 'intermediate' | 'advanced'
   notes?: string | null
@@ -284,6 +285,7 @@ export interface TrainingPlan {
   run_days_per_week: number
   strength_days_per_week: number
   long_run_day: number
+  rest_days?: number[]
   equipment_access: string
   experience_level: string
   current_weekly_km: number

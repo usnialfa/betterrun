@@ -395,12 +395,16 @@ def _select_run_days(
     run_days_per_week: int,
     long_run_day: int,
     preferred_run_days: list[int],
+    rest_days: list[int] | None = None,
 ) -> list[int]:
-    """Select well-spaced running days anchored on long_run_day."""
+    """Select well-spaced running days anchored on long_run_day, excluding chosen rest_days."""
+    rest_set = {d for d in (rest_days or []) if 0 <= d <= 6 and d != long_run_day}
     selected = [long_run_day]
     # Preferred spacing relative to long_run_day (e.g., if Sun=6 -> Tue=1, Thu=3, Sat=5, Fri=4, Wed=2)
     spacing_offsets = [3, 5, 2, 6, 4, 1]
-    pref_set = [d for d in preferred_run_days if 0 <= d <= 6 and d != long_run_day]
+    pref_set = [
+        d for d in preferred_run_days if 0 <= d <= 6 and d != long_run_day and d not in rest_set
+    ]
 
     # Prefer user's preferred days that don't cluster poorly first
     for d in pref_set:
@@ -413,7 +417,7 @@ def _select_run_days(
         if len(selected) >= run_days_per_week:
             break
         cand = (long_run_day + offset) % 7
-        if cand not in selected:
+        if cand not in selected and cand not in rest_set:
             selected.append(cand)
 
     return sorted(selected[:run_days_per_week])
@@ -498,12 +502,19 @@ def _select_strength_plan(
     run_types_by_dow: dict[int, str],
     long_run_day: int,
     phase: str,
+    rest_days: list[int] | None = None,
 ) -> list[tuple[int, str]]:
     """
     Pick strength days & types obeying STRICT CONCURRENT INTERFERENCE RULE:
     NEVER schedule lower_strength or plyo_power on the calendar day immediately
     preceding interval, tempo, marathon_pace, long_run, or race!
+    Also strictly excludes any user-selected rest_days.
     """
+    rest_set = {d for d in (rest_days or []) if 0 <= d <= 6}
+    active_dows = [d for d in range(7) if d not in rest_set]
+    if not active_dows:
+        active_dows = list(range(7))
+
     high_priority_dows = {
         dow for dow, wtype in run_types_by_dow.items() if wtype in HIGH_PRIORITY_RUN_TYPES
     }
@@ -514,13 +525,13 @@ def _select_strength_plan(
     # Safe lower-body slots: tomorrow is NOT a high-priority run AND >=48h before long run
     safe_lower_dows = [
         d
-        for d in range(7)
+        for d in active_dows
         if d not in day_before_high_priority
         and d != day_before_long_run
         and d != two_days_before_long_run
     ]
     if not safe_lower_dows:
-        safe_lower_dows = [d for d in range(7) if d not in day_before_high_priority]
+        safe_lower_dows = [d for d in active_dows if d not in day_before_high_priority]
 
     # Prefer non-run days first, then user preference, then quality-run brick days
     def slot_priority(d: int) -> tuple[int, int, int]:
@@ -529,7 +540,7 @@ def _select_strength_plan(
         is_safe_lower = 0 if d in safe_lower_dows else 1
         return (is_pref, is_non_run, is_safe_lower)
 
-    ordered_days = sorted(range(7), key=slot_priority)
+    ordered_days = sorted(active_dows, key=slot_priority)
     chosen_days = ordered_days[:strength_days_per_week]
 
     # Assign lower/plyo vs upper_core/mobility carefully
@@ -833,6 +844,7 @@ def _populate_plan_workouts(
     pace_zones: dict[str, dict[str, Any]],
     *,
     min_date: date | None = None,
+    rest_days: list[int] | None = None,
 ) -> list[PlannedWorkout]:
     """Generate PlannedWorkout rows for each week of a TrainingPlan (optionally only >= min_date)."""
     created_workouts: list[PlannedWorkout] = []
@@ -859,6 +871,7 @@ def _populate_plan_workouts(
             run_types_by_dow=run_types_by_dow,
             long_run_day=effective_long_dow,
             phase=phase,
+            rest_days=rest_days,
         )
         strength_by_dow = dict(strength_slots)
 
@@ -1298,6 +1311,21 @@ def generate_hybrid_plan(
     """
     profile = get_or_create_profile(db)
 
+    rest_days = sorted({d for d in (req.rest_days or []) if 0 <= d <= 6})
+    if req.long_run_day in rest_days:
+        raise ValueError("Hari Long Run tidak boleh dipilih sebagai hari Rest.")
+    available_active_days = 7 - len(rest_days)
+    if req.run_days_per_week > available_active_days:
+        raise ValueError(
+            f"Hari lari ({req.run_days_per_week}) melebihi sisa hari aktif ({available_active_days}) "
+            f"setelah dikurangi {len(rest_days)} hari rest."
+        )
+    if req.strength_days_per_week > available_active_days:
+        raise ValueError(
+            f"Hari strength ({req.strength_days_per_week}) melebihi sisa hari aktif ({available_active_days}) "
+            f"setelah dikurangi {len(rest_days)} hari rest."
+        )
+
     plan_start = start_date or date.today()
     if req.target_date is not None:
         days_span = (req.target_date - plan_start).days + 1
@@ -1411,7 +1439,11 @@ def generate_hybrid_plan(
         req.run_days_per_week,
         req.long_run_day,
         profile.preferred_run_days or [1, 3, 5, 6],
+        rest_days=rest_days,
     )
+    preferred_strength = [
+        d for d in (profile.preferred_strength_days or [0, 4]) if d not in rest_days
+    ]
 
     created_workouts = _populate_plan_workouts(
         db,
@@ -1419,8 +1451,9 @@ def generate_hybrid_plan(
         phases,
         weekly_kms,
         run_days,
-        profile.preferred_strength_days or [0, 4],
+        preferred_strength,
         pace_zones,
+        rest_days=rest_days,
     )
 
     # Apply intermediate B/C races if any were supplied at creation time

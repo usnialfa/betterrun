@@ -85,6 +85,7 @@ export function CoachStudioPage() {
   const [runDays, setRunDays] = useState(4)
   const [strengthDays, setStrengthDays] = useState(2)
   const [longRunDay, setLongRunDay] = useState(6)
+  const [restDays, setRestDays] = useState<number[]>([])
   const [equipment, setEquipment] =
     useState<TrainingPlanCreateRequest['equipment_access']>('full_gym')
   const [experience, setExperience] =
@@ -248,6 +249,7 @@ export function CoachStudioPage() {
         run_days_per_week: runDays,
         strength_days_per_week: strengthDays,
         long_run_day: longRunDay,
+        rest_days: restDays,
         equipment_access: equipment,
         experience_level: experience,
         notes: planNotes.trim() || null,
@@ -575,7 +577,11 @@ export function CoachStudioPage() {
                 </label>
                 <select
                   value={longRunDay}
-                  onChange={(e) => setLongRunDay(Number(e.target.value))}
+                  onChange={(e) => {
+                    const nextLong = Number(e.target.value)
+                    setLongRunDay(nextLong)
+                    setRestDays((prev) => prev.filter((d) => d !== nextLong))
+                  }}
                   className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-cyan-500"
                 >
                   {[0, 1, 2, 3, 4, 5, 6].map((d) => (
@@ -584,6 +590,58 @@ export function CoachStudioPage() {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div className="sm:col-span-2 lg:col-span-3">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-slate-300">
+                    Pilih Hari Rest Wajib (Opsional)
+                  </label>
+                  <span className="text-[11px] text-slate-400">
+                    Sisa hari aktif: {7 - restDays.length} hari/minggu
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {[0, 1, 2, 3, 4, 5, 6].map((d) => {
+                    const isLongRun = d === longRunDay
+                    const isSelected = restDays.includes(d)
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        disabled={isLongRun}
+                        onClick={() => {
+                          setRestDays((prev) => {
+                            const next = prev.includes(d)
+                              ? prev.filter((x) => x !== d)
+                              : [...prev, d].sort((a, b) => a - b)
+                            const maxActive = Math.max(2, 7 - next.length)
+                            if (runDays > maxActive) setRunDays(maxActive)
+                            if (strengthDays > maxActive) setStrengthDays(maxActive)
+                            return next
+                          })
+                        }}
+                        title={
+                          isLongRun
+                            ? 'Hari Long Run tidak bisa dijadikan hari Rest'
+                            : isSelected
+                              ? 'Klik untuk hapus dari hari Rest'
+                              : 'Klik untuk tandai sebagai hari Rest total'
+                        }
+                        className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                          isLongRun
+                            ? 'border-cyan-500/30 bg-cyan-500/10 text-cyan-300/60 cursor-not-allowed'
+                            : isSelected
+                              ? 'border-amber-500/50 bg-amber-500/20 text-amber-200 cursor-pointer'
+                              : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700 hover:text-slate-200 cursor-pointer'
+                        }`}
+                      >
+                        {dayNameId(d)}
+                        {isLongRun ? ' (Long Run)' : isSelected ? ' • Rest' : ''}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
 
               <div>

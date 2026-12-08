@@ -317,6 +317,7 @@ async def generate_and_save_hybrid_plan(
     run_days_per_week: int = 4,
     strength_days_per_week: int = 2,
     long_run_day: int = 6,
+    rest_days: list[int] | None = None,
     equipment_access: Literal["full_gym", "dumbbell_home", "bodyweight"] = "full_gym",
     experience_level: Literal["beginner", "intermediate", "advanced"] = "intermediate",
     coach_rationale: str | None = None,
@@ -337,6 +338,7 @@ async def generate_and_save_hybrid_plan(
             run_days_per_week=run_days_per_week,
             strength_days_per_week=strength_days_per_week,
             long_run_day=long_run_day,
+            rest_days=rest_days or [],
             equipment_access=equipment_access,
             experience_level=experience_level,
         )
