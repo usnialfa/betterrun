@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: garmin-hybrid-coach-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: GARMIN_PERSONAL_API_KEY
+        sync: false
+      - key: APP_ACCESS_PIN
+        sync: false
+      - key: APP_AUTH_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: "*"
